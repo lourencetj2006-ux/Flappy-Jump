@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Flappy Jump</title>
+
+<style>
+
+*{
+    box-sizing:border-box;
+    margin:0;
+    padding:0;
+}
+
+body{
+    overflow:hidden;
+    background:#111;
+    font-family:Arial,sans-serif;
+    touch-action:none;
+}
+
+#game{
+    position:relative;
+    width:100vw;
+    height:100vh;
+    max-width:500px;
+    margin:auto;
+    overflow:hidden;
+
+    background:linear-gradient(
+        #45b9f5,
+        #b8ecff
+    );
+}
+
+/* SCORE */
+
+#score{
+    position:absolute;
+    top:25px;
+    left:0;
+    width:100%;
+
+    text-align:center;
+
+    color:white;
+    font-size:45px;
+    font-weight:bold;
+
+    z-index:50;
+
+    text-shadow:3px 3px 5px #555;
+}
+
+/* BIRD */
+
+#bird{
+    position:absolute;
+
+    width:45px;
+    height:35px;
+
+    left:80px;
+    top:300px;
+
+    background:#ffd900;
+
+    border:3px solid #d49e00;
+
+    border-radius:50%;
+
+    z-index:20;
+}
+
+#eye{
+    position:absolute;
+
+    width:9px;
+    height:9px;
+
+    right:8px;
+    top:6px;
+
+    background:white;
+
+    border-radius:50%;
+}
+
+#eye::after{
+    content:"";
+
+    position:absolute;
+
+    width:4px;
+    height:4px;
+
+    right:1px;
+    top:2px;
+
+    background:#000;
+
+    border-radius:50%;
+}
+
+#beak{
+    position:absolute;
+
+    right:-12px;
+    top:13px;
+
+    width:15px;
+    height:9px;
+
+    background:#ff6b00;
+
+    clip-path:polygon(
+        0 0,
+        100% 50%,
+        0 100%
+    );
+}
+
+/* PIPES */
+
+.pipe{
+    position:absolute;
+
+    width:65px;
+
+    background:#21a735;
+
+    border:3px solid #08751a;
+
+    z-index:10;
+}
+
+/* GROUND */
+
+#ground{
+    position:absolute;
+
+    bottom:0;
+    left:0;
+
+    width:100%;
+    height:70px;
+
+    background:#55b832;
+
+    border-top:8px solid #8be45e;
+
+    z-index:30;
+}
+
+/* START */
+
+#start{
+    position:absolute;
+
+    inset:0;
+
+    z-index:100;
+
+    display:flex;
+
+    flex-direction:column;
+
+    justify-content:center;
+    align-items:center;
+
+    text-align:center;
+
+    background:rgba(0,0,0,.25);
+}
+
+#start h1{
+    color:white;
+
+    font-size:40px;
+
+    margin-bottom:10px;
+
+    text-shadow:3px 3px 5px #555;
+}
+
+#start p{
+    color:white;
+
+    margin-bottom:25px;
+}
+
+button{
+    padding:15px 35px;
+
+    border:0;
+
+    border-radius:12px;
+
+    background:#ff9800;
+
+    color:white;
+
+    font-size:18px;
+
+    font-weight:bold;
+
+    cursor:pointer;
+
+    box-shadow:0 5px #c56b00;
+}
+
+button:active{
+    transform:translateY(4px);
+
+    box-shadow:0 1px #c56b00;
+}
+
+/* GAME OVER */
+
+#over{
+    position:absolute;
+
+    inset:0;
+
+    z-index:200;
+
+    display:none;
+
+    justify-content:center;
+    align-items:center;
+
+    background:rgba(0,0,0,.7);
+}
+
+#box{
+    width:80%;
+
+    padding:30px;
+
+    text-align:center;
+
+    background:white;
+
+    border-radius:20px;
+}
+
+#box h1{
+    color:#e53935;
+
+    margin-bottom:15px;
+}
+
+#final{
+    font-size:50px;
+
+    font-weight:bold;
+
+    margin:10px 0 20px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div id="game">
+
+    <div id="score">0</div>
+
+    <div id="bird">
+
+        <div id="eye"></div>
+
+        <div id="beak"></div>
+
+    </div>
+
+    <div id="start">
+
+        <h1>FLAPPY JUMP</h1>
+
+        <p>Tap the button to start</p>
+
+        <button id="startBtn">
+            START GAME
+        </button>
+
+    </div>
+
+    <div id="over">
+
+        <div id="box">
+
+            <h1>GAME OVER</h1>
+
+            <div id="final">0</div>
+
+            <button id="restartBtn">
+                PLAY AGAIN
+            </button>
+
+        </div>
+
+    </div>
+
+    <div id="ground"></div>
+
+</div>
+
+<script>
+
+const game =
+document.getElementById("game");
+
+const bird =
+document.getElementById("bird");
+
+const scoreDisplay =
+document.getElementById("score");
+
+const startScreen =
+document.getElementById("start");
+
+const gameOver =
+document.getElementById("over");
+
+const startButton =
+document.getElementById("startBtn");
+
+const restartButton =
+document.getElementById("restartBtn");
+
+const finalScore =
+document.getElementById("final");
+
+
+let birdY = 300;
+
+let velocity = 0;
+
+let gravity = 0.45;
+
+let jumpPower = -7;
+
+let score = 0;
+
+let running = false;
+
+let pipes = [];
+
+let frame = 0;
+
+
+/* START */
+
+function startGame(){
+
+    console.log("GAME START");
+
+    // remove old pipes
+
+    pipes.forEach(function(pipe){
+
+        pipe.top.remove();
+        pipe.bottom.remove();
+
+    });
+
+    pipes = [];
+
+    birdY = 300;
+
+    velocity = 0;
+
+    score = 0;
+
+    frame = 0;
+
+    scoreDisplay.innerText = "0";
+
+    bird.style.top =
+        birdY + "px";
+
+    startScreen.style.display =
+        "none";
+
+    gameOver.style.display =
+        "none";
+
+    running = true;
+
+    requestAnimationFrame(gameLoop);
+}
+
+
+/* JUMP */
+
+function jump(){
+
+    if(!running){
+        return;
+    }
+
+    velocity = jumpPower;
+}
+
+
+/* CREATE PIPES */
+
+function createPipe(){
+
+    const gap = 160;
+
+    const min = 80;
+
+    const max =
+        game.clientHeight -
+        70 -
+        gap -
+        min;
+
+    const topHeight =
+        Math.random() *
+        (max - min) +
+        min;
+
+    const bottomHeight =
+        game.clientHeight -
+        70 -
+        gap -
+        topHeight;
+
+
+    const top =
+        document.createElement("div");
+
+    top.className = "pipe";
+
+    top.style.height =
+        topHeight + "px";
+
+    top.style.top = "0px";
+
+
+    const bottom =
+        document.createElement("div");
+
+    bottom.className = "pipe";
+
+    bottom.style.height =
+        bottomHeight + "px";
+
+    bottom.style.bottom = "70px";
+
+
+    const x =
+        game.clientWidth + 20;
+
+    top.style.left =
+        x + "px";
+
+    bottom.style.left =
+        x + "px";
+
+
+    game.appendChild(top);
+
+    game.appendChild(bottom);
+
+
+    pipes.push({
+
+        top:top,
+
+        bottom:bottom,
+
+        x:x,
+
+        scored:false
+
+    });
+
+}
+
+
+/* COLLISION */
+
+function hit(a,b){
+
+    const A =
+        a.getBoundingClientRect();
+
+    const B =
+        b.getBoundingClientRect();
+
+    return !(
+        A.right < B.left ||
+        A.left > B.right ||
+        A.bottom < B.top ||
+        A.top > B.bottom
+    );
+
+}
+
+
+/* GAME LOOP */
+
+function gameLoop(){
+
+    if(!running){
+        return;
+    }
+
+
+    /* gravity */
+
+    velocity += gravity;
+
+    birdY += velocity;
+
+    bird.style.top =
+        birdY + "px";
+
+
+    /* create pipe */
+
+    frame++;
+
+    if(frame >= 100){
+
+        createPipe();
+
+        frame = 0;
+
+    }
+
+
+    /* pipes */
+
+    pipes.forEach(function(pipe){
+
+        pipe.x -= 3;
+
+        pipe.top.style.left =
+            pipe.x + "px";
+
+        pipe.bottom.style.left =
+            pipe.x + "px";
+
+
+        /* score */
+
+        if(
+            !pipe.scored &&
+            pipe.x < 80
+        ){
+
+            pipe.scored = true;
+
+            score++;
+
+            scoreDisplay.innerText =
+                score;
+
+        }
+
+
+        /* collision */
+
+        if(
+            hit(bird,pipe.top) ||
+            hit(bird,pipe.bottom)
+        ){
+
+            endGame();
+
+        }
+
+    });
+
+
+    /* remove */
+
+    pipes =
+    pipes.filter(function(pipe){
+
+        if(pipe.x < -100){
+
+            pipe.top.remove();
+
+            pipe.bottom.remove();
+
+            return false;
+
+        }
+
+        return true;
+
+    });
+
+
+    /* ground */
+
+    if(
+        birdY +
+        bird.offsetHeight >=
+        game.clientHeight - 70
+    ){
+
+        endGame();
+
+        return;
+
+    }
+
+
+    /* sky */
+
+    if(birdY < 0){
+
+        birdY = 0;
+
+        velocity = 0;
+
+    }
+
+
+    requestAnimationFrame(gameLoop);
+
+}
+
+
+/* GAME OVER */
+
+function endGame(){
+
+    if(!running){
+        return;
+    }
+
+    running = false;
+
+    finalScore.innerText =
+        score;
+
+    gameOver.style.display =
+        "flex";
+
+}
+
+
+/* START BUTTON */
+
+startButton.onclick =
+function(){
+
+    startGame();
+
+};
+
+
+/* RESTART */
+
+restartButton.onclick =
+function(){
+
+    startGame();
+
+};
+
+
+/* TAP SCREEN */
+
+game.addEventListener(
+    "touchstart",
+    function(e){
+
+        if(
+            e.target === startButton ||
+            e.target === restartButton
+        ){
+
+            return;
+
+        }
+
+        jump();
+
+    }
+);
+
+
+/* MOUSE */
+
+game.addEventListener(
+    "mousedown",
+    function(e){
+
+        if(
+            e.target === startButton ||
+            e.target === restartButton
+        ){
+
+            return;
+
+        }
+
+        jump();
+
+    }
+);
+
+
+/* KEYBOARD */
+
+document.addEventListener(
+    "keydown",
+    function(e){
+
+        if(
+            e.code === "Space" ||
+            e.key === "ArrowUp"
+        ){
+
+            if(!running){
+
+                startGame();
+
+            }else{
+
+                jump();
+
+            }
+
+        }
+
+    }
+);
+
+</script>
+
+</body>
+</html>>
